@@ -1,25 +1,20 @@
-#pragma once
-
-#include <Arduino.h>
-#include <NimBLEDevice.h>
+#ifndef BLE_MIDI_SERVER_H
+#define BLE_MIDI_SERVER_H
 
 class BleMidiServer
 {
 public:
 
-    bool begin();
+    // Constructor
+    BleMidiServer();
 
-    bool isConnected();
-
-    void sendProgramChange(uint8_t program);
+    // Inicializa el servidor BLE
+    void begin();
 
 private:
 
-    NimBLEServer* server = nullptr;
-
-    NimBLEService* midiService = nullptr;
-
-    NimBLECharacteristic* midiCharacteristic = nullptr;
-
-    bool connected = false;
+    // Estado del servidor
+    bool connected;
 };
+
+#endif
