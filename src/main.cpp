@@ -1,133 +1,42 @@
 #include <Arduino.h>
+#include "TonexUsbMvp.h"
+#include "BleMidiFootController.h"
 
-#include "UsbHostManager.h"
-#include "Version.h"
+TonexUsbMvp tonex;
+BleMidiFootController footController;
 
-namespace
-{
-    UsbHostManager usbHostManager;
-
-    constexpr uint32_t SERIAL_BAUD_RATE = 115200;
-    constexpr uint32_t STARTUP_DELAY_MS = 1500;
-    constexpr uint32_t STATUS_INTERVAL_MS = 5000;
-
-    uint32_t lastStatusTime = 0;
-    bool previousTonexState = false;
-
-    void printBanner()
-    {
-        /*
-        Serial.println();
-        Serial.println("========================================");
-        Serial.println("      TONEX COMMANDER");
-        Serial.println("========================================");
-        Serial.println();
-        */
-        Serial.println();
-        Serial.println("========================================");
-        Serial.println(AppVersion::FULL_NAME);
-        Serial.println("Objetivo: detectar TONEX ONE por USB");
-        Serial.println("VID esperado: 0x1963");
-        Serial.println("PID esperado: 0x00D1");
-        Serial.println("========================================");
-        Serial.println();
-    }
-
-    void printCurrentStatus()
-    {
-        Serial.println();
-        Serial.println("[APP] Estado actual");
-
-        Serial.printf(
-            "[APP] USB Host: %s\n",
-            usbHostManager.isStarted()
-                ? "iniciado"
-                : "no iniciado"
-        );
-
-        Serial.printf(
-            "[APP] TONEX ONE: %s\n",
-            usbHostManager.isTonexConnected()
-                ? "conectado"
-                : "no conectado"
-        );
-    }
+void onProgramChange(uint8_t program, void*) {
+    tonex.requestPreset(program % 20);
 }
 
-void setup()
-{
-    Serial.begin(SERIAL_BAUD_RATE);
+void setup() {
+    Serial.begin(115200);
+    delay(1500);
 
-    delay(STARTUP_DELAY_MS);
+    Serial.println();
+    Serial.println("========================================");
+    Serial.println("TONEX Commander MVP");
+    Serial.println("BLE MIDI -> ESP32-S3 -> TONEX ONE");
+    Serial.println("========================================");
 
-    printBanner();
-
-    if (!usbHostManager.begin())
-    {
-        Serial.println();
-        Serial.println("[APP] ERROR FATAL");
-        Serial.println(
-            "[APP] No fue posible inicializar USB Host."
-        );
-
-        Serial.println(
-            "[APP] Reinicia el ESP32-S3 despues de revisar "
-            "la configuracion."
-        );
-
-        return;
+    if (!tonex.begin()) {
+        Serial.println("[FATAL] No se pudo iniciar USB Host");
+        while (true) delay(1000);
     }
 
-    previousTonexState =
-        usbHostManager.isTonexConnected();
-
-    lastStatusTime = millis();
+    footController.begin(onProgramChange, nullptr);
+    Serial.println("[INFO] También puedes escribir 1..20 en el monitor serial");
 }
 
-void loop()
-{
-    if (!usbHostManager.isStarted())
-    {
-        delay(1000);
-        return;
+void loop() {
+    tonex.loop();
+    footController.loop();
+
+    if (Serial.available()) {
+        int value = Serial.parseInt();
+        while (Serial.available()) Serial.read();
+        if (value >= 1 && value <= 20) tonex.requestPreset(static_cast<uint8_t>(value - 1));
     }
 
-    const bool currentTonexState =
-        usbHostManager.isTonexConnected();
-
-    if (currentTonexState != previousTonexState)
-    {
-        previousTonexState = currentTonexState;
-
-        Serial.println();
-
-        if (currentTonexState)
-        {
-            Serial.println(
-                "[APP] TONEX ONE disponible para la siguiente fase."
-            );
-        }
-        else
-        {
-            Serial.println(
-                "[APP] TONEX ONE ya no esta disponible."
-            );
-        }
-    }
-
-    const uint32_t currentTime = millis();
-
-    if (
-        currentTime - lastStatusTime >=
-        STATUS_INTERVAL_MS
-    )
-    {
-        lastStatusTime = currentTime;
-        printCurrentStatus();
-    }
-
-    delay(20);
+    delay(2);
 }
-
-    
-
